@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ValuTrack</title>
+  <meta name="description" content="See how much growth a stock's price is betting on, and compare it with what the company has delivered.">
+  <meta property="og:title" content="ValuTrack: what growth is the price betting on?">
+  <meta property="og:description" content="A reverse-DCF tool that turns stock prices into the growth they assume.">
+  <meta name="theme-color" content="#070707">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#view">Skip to content</a>
+  <header>
+    <a class="logo" href="#/"><img src="icon.svg" alt="" width="28" height="28">ValuTrack</a>
+    <nav aria-label="Main">
+      <a href="#/" data-page="overview">Overview</a>
+      <a href="#/learn" data-page="learn">Learn</a>
+      <a href="#/method" data-page="method">Method</a>
+    </nav>
+    <form id="search" role="search">
+      <label class="hidden" for="ticker">Ticker symbol</label>
+      <input id="ticker" name="ticker" placeholder="Ticker, like AAPL" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+      <button>Value it</button>
+    </form>
+  </header>
+  <main id="view" tabindex="-1"><p class="wrap loading">Loading…</p></main>
+  <footer>
+    <p>For learning, not financial advice. Data from Yahoo Finance, which may be delayed or incomplete.</p>
+  </footer>
+  <noscript><p class="wrap">ValuTrack needs JavaScript to show its charts.</p></noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
