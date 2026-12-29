@@ -24,8 +24,9 @@
       <a href="#/method" data-page="method">Method</a>
     </nav>
     <form id="search" role="search">
-      <label class="hidden" for="ticker">Ticker symbol</label>
-      <input id="ticker" name="ticker" placeholder="Ticker, like AAPL" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+      <label class="hidden" for="ticker">Company name or ticker</label>
+      <input id="ticker" name="ticker" placeholder="Company or ticker" maxlength="60" list="companies" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+      <datalist id="companies"></datalist>
       <button>Value it</button>
     </form>
   </header>

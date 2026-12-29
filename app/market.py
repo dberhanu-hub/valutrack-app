@@ -21,19 +21,6 @@ UNIVERSE = (
     "WMT KO PEP PG MCD JNJ LLY MRK XOM CVX CAT JPM"
 ).split()
 
-# Other well-known companies kept in the snapshot, so a search still works when
-# Yahoo refuses the server. They are not on the overview.
-ALSO_SAVED = (
-    "NFLX DIS CMCSA T VZ TMUS SPOT TTWO "
-    "AMD INTC AVGO QCOM TXN MU AMAT CSCO IBM ORCL NOW INTU PANW SNOW PLTR SHOP UBER ABNB DELL "
-    "NKE SBUX LOW TGT BKNG CMG LULU F GM RIVN DASH EBAY ETSY YUM MAR "
-    "CL KHC MDLZ MNST KMB EL HSY "
-    "UNH PFE ABBV TMO ABT AMGN GILD CVS MRNA ISRG "
-    "BA GE HON UPS FDX LMT RTX DE MMM DAL UAL "
-    "COP SLB NEE DUK "
-    "MA AXP PYPL COIN HOOD BAC WFC GS MS C BRK.B"
-).split()
-
 
 class NotFound(Exception):
     pass
@@ -175,6 +162,8 @@ class Market:
     RETRY_SECONDS = 60
     MAX_CACHED = 300
     MAX_FETCHES_PER_MINUTE = 40
+    MAX_REFUSALS = 3
+    PAUSE_SECONDS = 30 * 60
 
     def __init__(self, snapshot_path, fetch=fetch_stock, clock=time.monotonic):
         self._fetch, self._clock = fetch, clock
@@ -184,6 +173,7 @@ class Market:
         self._live = OrderedDict()
         self._failed = {}
         self._recent = deque()
+        self._refusals, self._paused_until = 0, -math.inf
         self._lock = threading.Lock()
         # Yahoo rejects parallel sessions, so live lookups go one at a time.
         self._fetching = threading.Lock()
@@ -204,6 +194,8 @@ class Market:
     def _may_fetch(self, ticker):
         now = self._clock()
         with self._lock:
+            if now < self._paused_until:
+                return False
             if now - self._failed.get(ticker, -math.inf) < self.RETRY_SECONDS:
                 return False
             while self._recent and now - self._recent[0] > 60:
@@ -212,6 +204,15 @@ class Market:
                 return False
             self._recent.append(now)
             return True
+
+    def _count_refusal(self, refused):
+        """After several refusals in a row, stop asking for a while and use saved copies."""
+        with self._lock:
+            self._refusals = self._refusals + 1 if refused else 0
+            if self._refusals >= self.MAX_REFUSALS:
+                self._refusals = 0
+                self._paused_until = self._clock() + self.PAUSE_SECONDS
+                log.warning("Live data paused for %d minutes, using saved copies", self.PAUSE_SECONDS // 60)
 
     def get(self, ticker):
         """Return (stock, is_live)."""
@@ -229,11 +230,13 @@ class Market:
                 except Exception as exc:
                     log.warning("Live lookup failed for %s: %s", ticker, exc)
                     missing = exc if isinstance(exc, NotFound) else None
+                    self._count_refusal(refused=missing is None)
                     with self._lock:
                         if len(self._failed) > 1000:
                             self._failed.clear()
                         self._failed[ticker] = self._clock()
                 else:
+                    self._count_refusal(refused=False)
                     with self._lock:
                         self._live[ticker] = (self._clock(), stock)
                         self._live.move_to_end(ticker)
@@ -250,6 +253,12 @@ class Market:
             f"Live data is unavailable right now, and there is no saved copy of {ticker}. "
             "Try a company from the overview, or come back later."
         )
+
+    def companies(self):
+        """Every company that loads without the provider, for the search box."""
+        with self._lock:
+            known = {**self._snapshot, **{ticker: entry[1] for ticker, entry in self._live.items()}}
+        return [{"ticker": ticker, "name": known[ticker]["name"]} for ticker in sorted(known)]
 
     def overview(self):
         return [stock for stock in map(self.saved, UNIVERSE) if stock]

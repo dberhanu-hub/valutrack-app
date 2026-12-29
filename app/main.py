@@ -75,6 +75,11 @@ def overview():
     return {"assumptions": DEFAULTS, "stocks": [overview_row(s) for s in market.overview()]}
 
 
+@app.get("/api/companies")
+def companies():
+    return market.companies()
+
+
 @app.get("/api/stocks/{ticker}")
 def stock(ticker: str):
     data, live = load(ticker)

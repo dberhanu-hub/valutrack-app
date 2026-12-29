@@ -76,6 +76,18 @@ def test_a_refused_request_is_not_reported_as_an_unknown_ticker(status, expected
         company_record(Company(), "DIS")
 
 
+def test_repeated_refusals_pause_live_lookups(setup):
+    market, provider, now = setup
+    provider.error = RuntimeError("blocked")
+    for ticker in ("A", "B", "C", "D"):
+        with pytest.raises(Unavailable):
+            market.get(ticker)
+    assert provider.calls == Market.MAX_REFUSALS
+    assert market.get("AAPL")[1] is False  # saved copies still work during the pause
+    provider.error, now[0] = None, Market.PAUSE_SECONDS + 1
+    assert market.get("D")[1] is True
+
+
 def test_live_lookups_are_limited_per_minute(setup):
     market, provider, _ = setup
     for number in range(Market.MAX_FETCHES_PER_MINUTE):
@@ -97,6 +109,7 @@ def test_routes(client):
     assert web.get("/healthz").json() == {"status": "ok"}
     assert "ValuTrack" in web.get("/").text
     assert [s["ticker"] for s in web.get("/api/overview").json()["stocks"]] == ["AAPL"]
+    assert web.get("/api/companies").json() == [{"ticker": "AAPL", "name": "AAPL"}]
     assert web.get("/api/stocks/ko").json()["live"] is True
     assert web.get("/api/stocks/KO/valuation").json()["available"] is False  # no cash flow
     assert web.get("/api/stocks/bad!!").status_code == 400

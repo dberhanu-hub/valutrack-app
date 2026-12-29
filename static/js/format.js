@@ -28,16 +28,24 @@ export const when = (iso) =>
   iso ? new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "an unknown time";
 
 export async function getJson(path, signal) {
-  let response;
-  try {
-    response = await fetch(path, { signal });
-  } catch (error) {
-    if (error.name === "AbortError") throw error;
-    throw new Error("Can't reach ValuTrack right now. Check your connection and try again.");
+  // The free host can be restarting, so give it a few seconds before giving up.
+  for (const wait of [1500, 4000, 0]) {
+    let response;
+    try {
+      response = await fetch(path, { signal });
+    } catch (error) {
+      if (error.name === "AbortError") throw error;
+    }
+    const data = await response?.json().catch(() => undefined);
+    if (response?.ok && data !== undefined) return data;
+    if (data?.detail) {
+      // ValuTrack itself answered, so asking again won't change anything.
+      const error = new Error(typeof data.detail === "string" ? data.detail : "Those numbers are outside the range this tool covers.");
+      error.answered = true;
+      throw error;
+    }
+    if (wait) await new Promise((done) => setTimeout(done, wait));
+    signal?.throwIfAborted();
   }
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(typeof data.detail === "string" ? data.detail : "Something went wrong. Try again in a minute.");
-  }
-  return data;
+  throw new Error("The site may be waking up, or your connection dropped. Refresh the page in a minute.");
 }
