@@ -1,4 +1,4 @@
-import { esc, getJson, percent, when } from "./format.js";
+import { esc, getJson, money, percent, when } from "./format.js";
 
 const MIN = -0.2;
 const MAX = 0.6;
@@ -18,6 +18,32 @@ function row(stock) {
   </a></li>`;
 }
 
+/** One company worked through in plain words, using today's numbers. */
+function example(stocks) {
+  const usable = stocks.filter((s) => s.implied_growth > 0 && s.past_growth > 0);
+  const stock = usable.find((s) => s.ticker === "AAPL") ?? usable[0];
+  if (!stock) return "";
+  const { implied_growth: needs, past_growth: past } = stock;
+  const faster = needs > past;
+  const scale = Math.max(needs, past);
+  const bar = (label, growth, fill) => `<div>
+      <dt>${label}</dt>
+      <dd><i style="width:${(growth / scale) * 100}%;--fill:${fill}"></i><b>${percent(growth, 0)} a year</b></dd>
+    </div>`;
+  return `<section class="example">
+    <div>
+      <h2>Start with one: ${esc(stock.name)}</h2>
+      <p>One share costs ${money(stock.price, stock.currency)}. For that to be a fair price, the cash the business makes would have to grow ${percent(needs, 0)} a year for five years. So far it has grown ${percent(past, 0)} a year.</p>
+      <p><strong>${faster ? "The price is counting on faster growth than before, so it is red." : "The price needs less growth than before, so it is green."}</strong></p>
+      <a href="#/stock/${esc(stock.ticker)}">Try your own numbers for ${esc(stock.ticker)}</a>
+    </div>
+    <dl>
+      ${bar("Growth the price needs", needs, faster ? "var(--red)" : "var(--green)")}
+      ${bar("Growth so far", past, "var(--white)")}
+    </dl>
+  </section>`;
+}
+
 export async function overviewPage(view, signal) {
   const { stocks, assumptions } = await getJson("api/overview", signal);
   const valued = stocks.filter((s) => s.implied_growth !== null).sort((a, b) => b.implied_growth - a.implied_growth);
@@ -29,20 +55,24 @@ export async function overviewPage(view, signal) {
   view.innerHTML = `<div class="wrap">
     <div class="hero">
       <h1>What growth is the price betting on?</h1>
-      <p>Every stock price assumes a future. ValuTrack works backwards from the price to the yearly cash flow growth it needs for the next five years, then compares that with what the company has delivered.
-      <strong>${faster} of these ${compared.length} companies need to grow faster than they have.</strong></p>
+      <p>A stock price is a bet on the future. ValuTrack works out how fast a company would have to grow to be worth its price today, then compares that with how fast it has grown so far.
+      <strong>${faster} of these ${compared.length} companies need to grow faster than they have so far.</strong></p>
     </div>
+    ${example(compared)}
+    <h2>All companies, biggest bet first</h2>
     <div class="key">
-      <span style="--swatch:var(--red)">Price needs faster growth than the past</span>
-      <span style="--swatch:var(--green)">Price needs slower growth</span>
-      <span class="tick" style="--swatch:var(--white)">Past growth</span>
+      <span style="--swatch:var(--red)">Needs faster growth than before</span>
+      <span style="--swatch:var(--green)">Needs slower growth than before</span>
+      <span class="tick" style="--swatch:var(--white)">Growth so far</span>
+      ${compared.length < valued.length ? `<span style="--swatch:#8a8a8a">Past growth can't be measured fairly</span>` : ""}
     </div>
     <ul class="bets">
-      <li class="head"><span>Company</span><span>Yearly growth, from ${percent(MIN, 0)} to ${percent(MAX, 0)} or more</span><span class="num">Needed</span><span class="num">Past</span></li>
+      <li class="head"><span>Company</span><span>Cash flow growth a year, from ${percent(MIN, 0)} to ${percent(MAX, 0)} or more</span><span class="num">Growth the price needs</span><span class="num">Growth so far</span></li>
       ${valued.map(row).join("")}
     </ul>
+    <p class="note"><strong>Red does not mean sell, and green does not mean buy.</strong> Red means the price expects a lot. A company can still deliver it.</p>
     <p class="note">Assumes you want a ${percent(assumptions.discount, 0)} yearly return and ${percent(assumptions.terminal)} growth after year five. Open a company to change both.
-    A year of heavy investment lowers cash flow, which makes the needed growth look higher. Prices are from ${when(oldest)} or later.</p>
+    A year of heavy investment lowers cash flow, which makes the growth it needs look higher. Prices are from ${when(oldest)} or later.</p>
     ${others.length ? `<p class="note">Not valued this way: ${others.map((s) => `<a href="#/stock/${esc(s.ticker)}">${esc(s.ticker)}</a>`).join(", ")}. Open one to see why.</p>` : ""}
   </div>`;
 }
