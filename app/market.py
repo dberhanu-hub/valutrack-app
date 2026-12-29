@@ -21,6 +21,19 @@ UNIVERSE = (
     "WMT KO PEP PG MCD JNJ LLY MRK XOM CVX CAT JPM"
 ).split()
 
+# Other well-known companies kept in the snapshot, so a search still works when
+# Yahoo refuses the server. They are not on the overview.
+ALSO_SAVED = (
+    "NFLX DIS CMCSA T VZ TMUS SPOT TTWO "
+    "AMD INTC AVGO QCOM TXN MU AMAT CSCO IBM ORCL NOW INTU PANW SNOW PLTR SHOP UBER ABNB DELL "
+    "NKE SBUX LOW TGT BKNG CMG LULU F GM RIVN DASH EBAY ETSY YUM MAR "
+    "CL KHC MDLZ MNST KMB EL HSY "
+    "UNH PFE ABBV TMO ABT AMGN GILD CVS MRNA ISRG "
+    "BA GE HON UPS FDX LMT RTX DE MMM DAL UAL "
+    "COP SLB NEE DUK "
+    "MA AXP PYPL COIN HOOD BAC WFC GS MS C BRK.B"
+).split()
+
 
 class NotFound(Exception):
     pass
@@ -106,12 +119,27 @@ def build_stock(ticker, info, closes=None, quarterly=None, annual=None):
     return stock
 
 
+def company_record(company, ticker):
+    """Yahoo's record for a company, keeping "no such ticker" apart from "request refused"."""
+    from yfinance.config import YfConfig
+
+    # By default yfinance logs these errors and returns an empty record for both cases.
+    YfConfig.debug.hide_exceptions = False
+    try:
+        return company.get_info() or {}
+    except Exception as exc:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        if status == 404:
+            raise NotFound(f"No stock found for {ticker}.") from exc
+        raise Unavailable(f"Yahoo refused or failed the request ({status or type(exc).__name__}).") from exc
+
+
 def fetch_stock(ticker):
     import yfinance
 
     # One Ticker object shares its session and company record across all four lookups.
     company = yfinance.Ticker(ticker.replace(".", "-"))  # Yahoo writes BRK.B as BRK-B
-    info = company.get_info() or {}
+    info = company_record(company, ticker)
     if not info.get("currentPrice") and not info.get("regularMarketPrice"):
         raise NotFound(f"No stock found for {ticker}.")
     if info.get("quoteType") != "EQUITY":
@@ -218,7 +246,10 @@ class Market:
             return stock, False
         if missing:
             raise missing
-        raise Unavailable(f"Couldn't get data for {ticker} right now. Try again in a minute.")
+        raise Unavailable(
+            f"Live data is unavailable right now, and there is no saved copy of {ticker}. "
+            "Try a company from the overview, or come back later."
+        )
 
     def overview(self):
         return [stock for stock in map(self.saved, UNIVERSE) if stock]

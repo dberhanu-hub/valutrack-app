@@ -1,4 +1,4 @@
-"""Save current data for the overview companies, used when live data is unavailable.
+"""Save current data for well-known companies, used when live data is unavailable.
 
 Run from the project folder: python -m scripts.refresh_snapshot [TICKER ...]
 """
@@ -8,7 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-from app.market import UNIVERSE, fetch_stock
+from app.market import ALSO_SAVED, UNIVERSE, fetch_stock
 
 TARGET = Path(__file__).resolve().parent.parent / "data" / "snapshot.json"
 
@@ -25,7 +25,7 @@ def attempt(ticker):
 
 def main():
     saved = json.loads(TARGET.read_text(encoding="utf-8")) if TARGET.exists() else {}
-    for ticker in sys.argv[1:] or UNIVERSE:
+    for ticker in sys.argv[1:] or UNIVERSE + ALSO_SAVED:
         stock = attempt(ticker)
         if stock:
             saved[ticker] = stock

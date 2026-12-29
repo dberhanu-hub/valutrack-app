@@ -32,7 +32,8 @@ The reverse DCF uses bisection. Value per share always rises with growth, so the
 | Yahoo's ready-made free cash flow was far from reported statements (Microsoft: $3.0B against $60.0B, December 2026) | Add up the last four reported quarters |
 | Share counts can cover one share class, as with Alphabet | Divide market value by price |
 | Yahoo rejects parallel sessions and may return partial records | Fetch one company at a time and reject incomplete records |
-| The data source can fail or block a server | Serve a saved copy, labeled with its date |
+| The data source can fail or block a server, as it did on the first public deploy | Serve saved copies of about 100 well-known companies, labeled with their date |
+| A blocked request looked the same as an unknown ticker | Read the provider's error code, so real companies are never reported as missing |
 | A cash flow DCF misleads for banks, insurers and mixed currencies | Decline to value them and explain why |
 
 ## Run it

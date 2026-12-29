@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main
-from app.market import Market, NotFound, Unavailable, build_stock
+from app.market import Market, NotFound, Unavailable, build_stock, company_record
 
 INFO = {
     "currentPrice": 50.0, "marketCap": 5000.0, "currency": "USD", "financialCurrency": "USD",
@@ -61,6 +61,19 @@ def test_failure_without_a_saved_copy_is_an_error(setup):
     provider.error = NotFound("No stock found")
     with pytest.raises(NotFound):
         market.get("ZZZZ")
+
+
+@pytest.mark.parametrize(("status", "expected"), [(404, NotFound), (401, Unavailable), (429, Unavailable)])
+def test_a_refused_request_is_not_reported_as_an_unknown_ticker(status, expected):
+    class Refused(Exception):
+        response = type("Response", (), {"status_code": status})
+
+    class Company:
+        def get_info(self):
+            raise Refused
+
+    with pytest.raises(expected):
+        company_record(Company(), "DIS")
 
 
 def test_live_lookups_are_limited_per_minute(setup):
