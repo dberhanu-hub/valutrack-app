@@ -4,7 +4,9 @@
 
 ValuTrack runs a discounted cash flow (DCF) model backwards. Instead of asking for a growth guess and returning a value, it starts from today's price, finds the yearly cash flow growth that price needs, and compares it with what the company has delivered.
 
-<!-- Add your live link and a screenshot here -->
+**Live site: https://valutrack.onrender.com** (free hosting, so the first visit can take up to a minute)
+
+[![ValuTrack overview: the growth each stock price needs next to its past growth](docs/overview.jpg)](https://valutrack.onrender.com)
 
 ## What it does
 
